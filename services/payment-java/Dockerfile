@@ -1,5 +1,5 @@
 # payment-java: built with Maven inside Docker, run on a Java 17 runtime as a non-root user.
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /build
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
