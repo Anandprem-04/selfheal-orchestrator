@@ -3,7 +3,7 @@
 # Stage 1 builds the jar with Maven, so no Java or Maven is needed on the host.
 # Stage 2 runs it on a small Java 17 runtime as a non-root user.
 # ---------------------------------------------------------------------------
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /build
 COPY pom.xml .
 # Download libraries first; this layer is cached until pom.xml changes
