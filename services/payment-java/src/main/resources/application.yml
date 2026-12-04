@@ -1,0 +1,28 @@
+# payment-java settings. Values in ${...} come from environment variables set in docker-compose.yml.
+server:
+  port: 8080
+  address: 0.0.0.0          # listen on every address, not only 127.0.0.1 (health contract rule 5)
+  shutdown: graceful         # finish requests in progress when Docker sends the stop signal
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://shop-db:5432/shop}
+    username: ${DB_USER:shop}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+      connection-timeout: 3000
+      initialization-fail-timeout: -1   # start even if the database is late; connect when it is ready (C-07)
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.probes.enabled: true
+  endpoint.health.show-details: never
+  # Liveness checks only the service itself, never the database (health contract rule 4)
+auth:
+  token-secret: ${AUTH_TOKEN_SECRET:}
+app:
+  version: ${APP_VERSION:1.0.0}
+fault:
+  injection: ${FAULT_INJECTION:false}
+  token: ${FAULT_TOKEN:}

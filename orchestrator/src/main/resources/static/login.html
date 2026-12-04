@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Self-Healing Orchestrator</title>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body class="login-page">
+  <main class="login-card">
+    <h1>Self-Healing Orchestrator</h1>
+    <p class="muted">Sign in to the dashboard</p>
+    <p id="message" class="notice" hidden></p>
+    <form method="post" action="/login" id="login-form">
+      <label for="username">User name</label>
+      <input id="username" name="username" autocomplete="username" required autofocus>
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <input type="hidden" name="_csrf" id="csrf">
+      <button type="submit">Sign in</button>
+    </form>
+    <p class="muted small">Five wrong passwords lock this login for 15 minutes.</p>
+  </main>
+  <script src="/assets/login.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Secrets: never commit (security risk SEC-12)
+.env
+*.p12
+*.jks
+
+# Build output
+target/
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# Editors and systems
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Smoke test output
+tests/smoke/results/
+tests/traffic/results/

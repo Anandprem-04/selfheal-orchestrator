@@ -1,0 +1,80 @@
+### =========================================================================
+### Hand-made requests for quick checks.
+### Open this file in VS Code with the "REST Client" extension, or in IntelliJ IDEA,
+### and click "Send Request" above any request.
+### Fill in the two tokens below from your .env file first.
+### =========================================================================
+@gateway = http://localhost:8080
+@orchestrator = http://localhost:9090
+@apiToken = paste-STATUS_API_TOKEN-from-.env
+@userToken = paste-the-token-from-the-login-answer
+
+### ---------------------------------------------------------------- customer side (through the gateway)
+
+### Log in as a demo customer (password Demo@123)
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{"username": "priya", "password": "Demo@123"}
+
+### Who am I (any replica can check the token)
+GET {{gateway}}/api/auth/me
+Authorization: Bearer {{userToken}}
+
+### Products
+GET {{gateway}}/api/catalogue/products
+
+### Search
+GET {{gateway}}/api/catalogue/products?q=mouse
+
+### Place an order (a repeated request_key returns the same order)
+POST {{gateway}}/api/orders
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{"items": [{"product_id": 1, "quantity": 2}], "request_key": "my-test-order-1"}
+
+### My orders
+GET {{gateway}}/api/orders
+Authorization: Bearer {{userToken}}
+
+### Pay for order 1 (send twice: the second answer has "replayed": true)
+POST {{gateway}}/api/payments
+Authorization: Bearer {{userToken}}
+Idempotency-Key: pay-order-1-attempt-1
+Content-Type: application/json
+
+{"order_id": 1}
+
+### Blocked from the internet: must answer 404
+GET {{gateway}}/api/catalogue/health
+
+### ---------------------------------------------------------------- orchestrator status API
+
+### Whole system
+GET {{orchestrator}}/api/v1/health
+X-Api-Token: {{apiToken}}
+
+### Every service with its replicas
+GET {{orchestrator}}/api/v1/services
+X-Api-Token: {{apiToken}}
+
+### One service
+GET {{orchestrator}}/api/v1/services/payment
+X-Api-Token: {{apiToken}}
+
+### Check every replica of a service right now
+POST {{orchestrator}}/api/v1/services/catalogue/check
+X-Api-Token: {{apiToken}}
+
+### Repair decisions with every option and its cost
+GET {{orchestrator}}/api/v1/decisions?limit=10
+X-Api-Token: {{apiToken}}
+
+### Learned recovery times and success chances
+GET {{orchestrator}}/api/v1/estimates
+X-Api-Token: {{apiToken}}
+
+### Open configuration problems
+GET {{orchestrator}}/api/v1/preflight
+X-Api-Token: {{apiToken}}

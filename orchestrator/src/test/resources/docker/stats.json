@@ -1,0 +1,6 @@
+{
+  "read": "2026-12-03T20:10:00.000Z",
+  "cpu_stats": {"cpu_usage": {"total_usage": 2200000000}, "system_cpu_usage": 120000000000, "online_cpus": 4},
+  "precpu_stats": {"cpu_usage": {"total_usage": 2000000000}, "system_cpu_usage": 116000000000, "online_cpus": 4},
+  "memory_stats": {"usage": 335544320, "limit": 402653184, "stats": {"inactive_file": 10485760}}
+}

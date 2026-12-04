@@ -1,0 +1,69 @@
+{
+  "Id": "4f8a1c2b3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcd",
+  "Created": "2026-12-03T20:00:00.000000000Z",
+  "Path": "java",
+  "Args": ["-jar", "/app/app.jar"],
+  "State": {
+    "Status": "running", "Running": true, "Paused": false, "Restarting": false, "OOMKilled": false,
+    "Dead": false, "Pid": 4242, "ExitCode": 0, "Error": "",
+    "StartedAt": "2026-12-03T20:00:05.123456789Z", "FinishedAt": "0001-01-01T00:00:00Z"
+  },
+  "Image": "sha256:9a8b7c6d5e4f30211223344556677889900aabbccddeeff00112233445566778",
+  "Name": "/selfheal-payment-1",
+  "RestartCount": 0,
+  "HostConfig": {
+    "Binds": null,
+    "NetworkMode": "selfheal_app",
+    "PortBindings": {},
+    "RestartPolicy": {"Name": "no", "MaximumRetryCount": 0},
+    "Privileged": false,
+    "CapAdd": null,
+    "CapDrop": ["NET_RAW"],
+    "Memory": 402653184,
+    "MemorySwap": 805306368,
+    "NanoCpus": 0,
+    "Init": true,
+    "LogConfig": {"Type": "json-file", "Config": {"max-file": "3", "max-size": "10m"}},
+    "Devices": null,
+    "PidMode": "",
+    "IpcMode": "private",
+    "ReadonlyRootfs": false
+  },
+  "Mounts": [
+    {"Type": "volume", "Name": "selfheal_tmp", "Source": "/var/lib/docker/volumes/selfheal_tmp/_data", "Destination": "/tmp", "RW": true}
+  ],
+  "Config": {
+    "Hostname": "4f8a1c2b3d4e",
+    "User": "app",
+    "ExposedPorts": {"8080/tcp": {}},
+    "Env": ["PATH=/usr/local/sbin:/usr/local/bin", "DB_URL=jdbc:postgresql://shop-db:5432/shop", "APP_VERSION=1.0.0"],
+    "Cmd": null,
+    "Image": "selfheal/payment-java:1.0.0",
+    "WorkingDir": "/app",
+    "Entrypoint": ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/app.jar"],
+    "Labels": {
+      "com.docker.compose.project": "selfheal",
+      "com.docker.compose.service": "payment",
+      "com.docker.compose.container-number": "1",
+      "com.docker.compose.depends_on": "shop-db:service_healthy:false",
+      "selfheal.schema": "1",
+      "selfheal.enabled": "true",
+      "selfheal.weight": "5",
+      "selfheal.check": "http",
+      "selfheal.health.path": "/actuator/health/liveness",
+      "selfheal.health.port": "8080",
+      "selfheal.route": "/api/payments",
+      "selfheal.startup.grace": "60"
+    },
+    "StopSignal": "SIGTERM"
+  },
+  "NetworkSettings": {
+    "Networks": {
+      "selfheal_app": {
+        "Aliases": ["selfheal-payment-1", "payment", "4f8a1c2b3d4e"],
+        "IPAddress": "172.20.0.11",
+        "NetworkID": "net-app"
+      }
+    }
+  }
+}

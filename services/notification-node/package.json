@@ -1,0 +1,19 @@
+{
+  "name": "notification-node",
+  "version": "1.0.0",
+  "description": "Demo background worker: sends queued notifications. Has no web port; watched with selfheal.check=process.",
+  "private": true,
+  "main": "src/worker.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/worker.js",
+    "test": "node --test test/processor.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}

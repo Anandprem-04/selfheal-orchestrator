@@ -1,0 +1,160 @@
+# =============================================================================
+# Orchestrator settings
+# =============================================================================
+# Values in ${...} come from environment variables, which docker-compose.yml
+# fills from your .env file. Secrets are only ever set there.
+#
+# To change any other setting without rebuilding the image, put it in
+# config/orchestrator.yml at the top of the project. docker-compose.yml mounts
+# that file and it overrides this one. Every setting is explained in
+# docs/02-configuration-reference.md; starting values come from Part 14 of the
+# architecture document.
+# =============================================================================
+
+server:
+  port: 9090
+  shutdown: graceful
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        same-site: strict
+
+spring:
+  application:
+    name: selfheal-orchestrator
+  config:
+    import: optional:file:/config/orchestrator.yml
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    serialization:
+      write-dates-as-timestamps: false
+  datasource:
+    url: ${RECORDS_DB_URL:jdbc:postgresql://records-db:5432/selfheal}
+    username: ${RECORDS_DB_USER:selfheal}
+    password: ${RECORDS_DB_PASSWORD:}
+    hikari:
+      pool-name: records
+      maximum-pool-size: 5
+      connection-timeout: 2000
+      # Start even when records-db is down: records never stop healing
+      initialization-fail-timeout: -1
+  sql:
+    init:
+      mode: never
+  # The mail server is set with SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME,
+  # SPRING_MAIL_PASSWORD in .env (see docs/01-getting-started-windows.md, step 6).
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  health:
+    # The orchestrator's own health must not depend on the records database or the mail server
+    db:
+      enabled: false
+    mail:
+      enabled: false
+
+logging:
+  level:
+    com.selfheal: INFO
+
+selfheal:
+  project: ${COMPOSE_PROJECT_NAME:selfheal}
+  app-network: ${SELFHEAL_APP_NETWORK:selfheal_app}
+  orchestrator-service: orchestrator
+  docker:
+    url: ${DOCKER_PROXY_URL:http://socket-proxy:2375}
+    api-version: v1.41
+  gateway:
+    control-url: ${GATEWAY_CONTROL_URL:http://gateway:8081}
+    sync-interval-ms: 5000
+  security:
+    control-token: ${CONTROL_TOKEN:}
+    api-token: ${STATUS_API_TOKEN:}
+    admin-user: ${DASHBOARD_ADMIN_USER:admin}
+    admin-password: ${DASHBOARD_ADMIN_PASSWORD:}
+    viewer-user: ${DASHBOARD_VIEWER_USER:viewer}
+    viewer-password: ${DASHBOARD_VIEWER_PASSWORD:}
+    lockout-failures: 5
+    lockout-minutes: 15
+    reject-app-network: true
+  checks:
+    interval-ms: 2000
+    timeout-ms: 1000
+    failed-after: 3
+    healthy-after: 2
+    max-body-bytes: 4096
+    threads: 16
+  detector:
+    tick-ms: 1000
+    warm-up-seconds: 10
+    default-startup-grace-seconds: 30
+    degraded-window-seconds: 10
+    degraded-error-rate: 0.20
+    degraded-min-requests: 5
+    slow-checks-in-row: 3
+  brakes:
+    shared-fraction: 0.3334
+    shared-window-seconds: 10
+    shared-release-seconds: 60
+    shared-min-replicas: 2
+    crash-loop-restarts: 3
+    crash-loop-window-minutes: 5
+    trend-restarts: 4
+    trend-window-hours: 24
+  recovery:
+    drain-seconds: 5
+    stop-timeout-seconds: 10
+    extra-seconds-after-grace: 30
+    max-attempts: 3
+    reroute-max-sibling-cpu: 70
+    threads: 8
+  cost:
+    downtime-cost-per-second: 1.0
+    failure-penalty-seconds: 30
+    replace-extra-seconds: 4
+    reroute:
+      resource: 1
+      initial-seconds: 2
+      initial-success: 0.95
+    restart:
+      resource: 5
+      initial-seconds: 20
+      initial-success: 0.90
+    replace:
+      resource: 8
+      initial-seconds: 24
+      initial-success: 0.90
+  stats:
+    interval-ms: 5000
+    memory-alert-fraction: 0.90
+  notify:
+    email-enabled: ${ALERT_EMAIL_ENABLED:true}
+    email-from: ${ALERT_EMAIL_FROM:selfheal@localhost}
+    email-to: ${ALERT_EMAIL_TO:ops@localhost}
+    dashboard-url: ${DASHBOARD_URL:http://localhost:9090}
+    email-group-seconds: 60
+    email-retry-hours: 24
+    dedup-seconds: 60
+  chaos:
+    enabled: ${CHAOS_ENABLED:false}
+    fault-token: ${FAULT_TOKEN:}
+  records:
+    enabled: ${RECORDS_ENABLED:true}
+    decisions-days: 90
+    journal-days: 30
+    restarts-days: 30
+    alerts-days: 90
+    minute-summary-days: 14
+    deployments-days: 90
+    audit-days: 365
+    captured-logs-days: 14

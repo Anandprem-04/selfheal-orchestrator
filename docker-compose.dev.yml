@@ -1,0 +1,19 @@
+# =============================================================================
+# Extra settings for working on your own computer (optional)
+# =============================================================================
+# Use together with the main file:
+#     docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#
+# Opens both databases on this computer only, so you can look inside with a tool
+# such as DBeaver or pgAdmin:
+#     shop data:   localhost:5432  database shop      user shop      password SHOP_DB_PASSWORD
+#     records:     localhost:5433  database selfheal  user selfheal  password RECORDS_DB_PASSWORD
+# Pre-flight will show a warning for shop-db's published port; that is expected here.
+# =============================================================================
+services:
+  shop-db:
+    ports:
+      - "127.0.0.1:5432:5432"
+  records-db:
+    ports:
+      - "127.0.0.1:5433:5432"

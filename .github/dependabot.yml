@@ -1,0 +1,20 @@
+# Opens pull requests when a library, base image or action has a new version.
+# The CI pipeline then tests each update before it can be merged.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directories: ["/gateway", "/orchestrator", "/services/auth-java", "/services/payment-java"]
+    schedule: { interval: weekly }
+  - package-ecosystem: pip
+    directory: /services/catalogue-python
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /services/notification-node
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directories: ["/gateway", "/orchestrator", "/services/auth-java", "/services/payment-java",
+                  "/services/catalogue-python", "/services/order-php", "/services/notification-node"]
+    schedule: { interval: monthly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

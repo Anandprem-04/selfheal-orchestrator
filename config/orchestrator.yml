@@ -1,0 +1,31 @@
+# =============================================================================
+# Your own orchestrator settings (optional)
+# =============================================================================
+# docker-compose.yml mounts this file into the orchestrator. Anything you set here
+# overrides the defaults in orchestrator/src/main/resources/application.yml,
+# without rebuilding the image. Apply a change with:
+#     docker compose restart orchestrator
+#
+# Remove the # in front of a line to use it. Every setting is explained in
+# docs/02-configuration-reference.md. Secrets do not belong here; they go in .env.
+# =============================================================================
+
+selfheal:
+  checks:
+    # interval-ms: 2000          # how often each replica is checked
+    # timeout-ms: 1000           # how long a check may take
+    # failed-after: 3            # failed checks in a row before "failed"
+  detector:
+    # warm-up-seconds: 10        # after a restart of the orchestrator, watch before acting
+    # degraded-error-rate: 0.20  # share of failed requests that means "degraded"
+  brakes:
+    # crash-loop-restarts: 3     # restarts within the window before healing stops
+    # crash-loop-window-minutes: 5
+  recovery:
+    # drain-seconds: 5           # wait before stopping a replica that may have requests in progress
+    # max-attempts: 3
+  cost:
+    # downtime-cost-per-second: 1.0
+    # failure-penalty-seconds: 30
+  notify:
+    # email-group-seconds: 60    # at most one email per service in this time

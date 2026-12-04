@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self-Healing Orchestrator</title>
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Self-Healing Orchestrator</h1>
+      <p class="muted" id="subtitle">Loading…</p>
+    </div>
+    <div class="topbar-right">
+      <span id="user" class="muted"></span>
+      <button id="logout" class="secondary">Sign out</button>
+    </div>
+  </header>
+
+  <section id="system" class="system"></section>
+  <section id="brake" class="brake" hidden>
+    <strong>Repairs are paused:</strong> <span id="brake-reason"></span>
+    <button id="resume" hidden>Resume repairs</button>
+  </section>
+
+  <main class="layout">
+    <section>
+      <h2>Services</h2>
+      <div id="services" class="services"></div>
+    </section>
+    <aside>
+      <h2>Alerts</h2>
+      <ul id="alerts" class="list"></ul>
+      <h2>Pre-flight findings</h2>
+      <ul id="preflight" class="list"></ul>
+    </aside>
+  </main>
+
+  <section class="wide">
+    <h2>Decisions</h2>
+    <p class="muted small">Every repair decision with the cost of each option: E = R + w × d × T + (1 − p) × F. Click a row for details.</p>
+    <table class="decisions">
+      <thead><tr><th>Time</th><th>Replica</th><th>Failure</th><th>Attempt</th><th>Chosen</th><th>Cost</th><th>Outcome</th><th>Recovery</th></tr></thead>
+      <tbody id="decisions"></tbody>
+    </table>
+  </section>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

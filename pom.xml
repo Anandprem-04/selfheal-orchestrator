@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Builds and tests every Java module in one command:
+      .\mvnw.cmd verify        (Windows)
+      ./mvnw verify            (Linux, macOS)
+  Each module is also independent and can be built alone, for example:
+      .\mvnw.cmd -f orchestrator\pom.xml verify
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.selfheal</groupId>
+    <artifactId>selfheal-all</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>selfheal (all Java modules)</name>
+    <modules>
+        <module>gateway</module>
+        <module>orchestrator</module>
+        <module>services/auth-java</module>
+        <module>services/payment-java</module>
+    </modules>
+</project>

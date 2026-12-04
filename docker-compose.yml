@@ -1,0 +1,337 @@
+# =============================================================================
+# Self-Healing Orchestrator: the whole system on one machine
+# =============================================================================
+# Start:   docker compose up -d --build      (first build takes 5 to 10 minutes)
+# Stop:    docker compose down               (data in volumes is kept)
+# Status:  docker compose ps
+#
+# Before the first start, create .env with scripts/setup.ps1 (Windows) or
+# scripts/setup.sh (Linux, macOS). See docs/01-getting-started-windows.md.
+#
+# What runs here:
+#   Infrastructure (restart: unless-stopped, Docker restarts them):
+#     socket-proxy   the only container that touches the Docker socket (SEC-01)
+#     records-db     PostgreSQL for the orchestrator's records
+#     orchestrator   watches, decides, repairs, records, reports; dashboard on :9090
+#     gateway        the front door for customers on :8080
+#     mailpit        catches alert emails for local testing; inbox on :8025
+#   Demo business services (restart: "no", the orchestrator repairs them):
+#     shop-db, auth, catalogue, orders, payment, notification
+#
+# Why the demo services use restart: "no": only one system should repair a
+# container. With a Docker restart policy too, Docker and the orchestrator would
+# both restart the same container. The orchestrator handles it if a policy is
+# set anyway, but one healer is clearer. See docs/03-architecture-overview.md.
+# =============================================================================
+
+name: selfheal
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-service-env: &service-env
+  DB_HOST: shop-db
+  DB_PORT: "5432"
+  DB_NAME: shop
+  DB_USER: shop
+  DB_PASSWORD: ${SHOP_DB_PASSWORD:?set SHOP_DB_PASSWORD in .env}
+  DB_URL: jdbc:postgresql://shop-db:5432/shop
+  AUTH_TOKEN_SECRET: ${AUTH_TOKEN_SECRET:?set AUTH_TOKEN_SECRET in .env}
+  FAULT_INJECTION: ${FAULT_INJECTION:-false}
+  FAULT_TOKEN: ${FAULT_TOKEN:-}
+
+services:
+
+  # ---------------------------------------------------------------- infrastructure
+
+  socket-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.2
+    restart: unless-stopped
+    environment:
+      # Allow-list: only what the orchestrator needs (security risk SEC-01)
+      CONTAINERS: 1      # list, inspect, stats, logs, restart, stop, start, kill, pause, rename, remove, create
+      EVENTS: 1          # the event stream (crashes, stops, starts)
+      INFO: 1            # server memory, for the replace action's free-memory check
+      NETWORKS: 1        # attach a replaced container to its second network
+      POST: 1            # allow actions, not just reading
+      PING: 1
+      VERSION: 1
+      EXEC: 0            # never run commands inside containers
+      IMAGES: 0
+      VOLUMES: 0
+      BUILD: 0
+      LOG_LEVEL: warning
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [control]
+    mem_limit: 64m
+    logging: *logging
+
+  records-db:
+    image: postgres:16.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: selfheal
+      POSTGRES_USER: selfheal
+      POSTGRES_PASSWORD: ${RECORDS_DB_PASSWORD:?set RECORDS_DB_PASSWORD in .env}
+    volumes:
+      - recordsdata:/var/lib/postgresql/data
+      - ./database/postgres/records:/docker-entrypoint-initdb.d:ro
+    networks: [control]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U selfheal -d selfheal"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+    logging: *logging
+
+  orchestrator:
+    build: ./orchestrator
+    image: selfheal/orchestrator:1.0.0
+    restart: unless-stopped
+    depends_on:
+      socket-proxy:
+        condition: service_started
+      records-db:
+        condition: service_healthy
+    environment:
+      COMPOSE_PROJECT_NAME: selfheal
+      SELFHEAL_APP_NETWORK: selfheal_app
+      DOCKER_PROXY_URL: http://socket-proxy:2375
+      GATEWAY_CONTROL_URL: http://gateway:8081
+      CONTROL_TOKEN: ${CONTROL_TOKEN:?set CONTROL_TOKEN in .env}
+      STATUS_API_TOKEN: ${STATUS_API_TOKEN:-}
+      DASHBOARD_ADMIN_USER: ${DASHBOARD_ADMIN_USER:-admin}
+      DASHBOARD_ADMIN_PASSWORD: ${DASHBOARD_ADMIN_PASSWORD:?set DASHBOARD_ADMIN_PASSWORD in .env}
+      DASHBOARD_VIEWER_USER: ${DASHBOARD_VIEWER_USER:-viewer}
+      DASHBOARD_VIEWER_PASSWORD: ${DASHBOARD_VIEWER_PASSWORD:-}
+      DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:9090}
+      RECORDS_DB_URL: jdbc:postgresql://records-db:5432/selfheal
+      RECORDS_DB_USER: selfheal
+      RECORDS_DB_PASSWORD: ${RECORDS_DB_PASSWORD}
+      SPRING_MAIL_HOST: ${SMTP_HOST:-mailpit}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-1025}
+      SPRING_MAIL_USERNAME: ${SMTP_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SMTP_AUTH:-false}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SMTP_STARTTLS:-false}
+      ALERT_EMAIL_ENABLED: ${ALERT_EMAIL_ENABLED:-true}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-selfheal@localhost}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-ops@localhost}
+      CHAOS_ENABLED: ${CHAOS_ENABLED:-false}
+      FAULT_TOKEN: ${FAULT_TOKEN:-}
+    volumes:
+      # Your own setting changes, without rebuilding (docs/02-configuration-reference.md)
+      - ./config/orchestrator.yml:/config/orchestrator.yml:ro
+    ports:
+      # Dashboard and status API, on this computer only. Never open it to the internet.
+      - "127.0.0.1:${DASHBOARD_PORT:-9090}:9090"
+    networks:
+      control:
+        # A name that exists only on the control network. The gateway reports its figures
+        # to this name, so they never travel over the app network, where the orchestrator
+        # refuses requests from other containers (AppNetworkGuard, SEC-04).
+        aliases: [orchestrator-control]
+      app: {}
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    logging: *logging
+
+  gateway:
+    build: ./gateway
+    image: selfheal/gateway:1.0.0
+    restart: unless-stopped
+    environment:
+      PUBLIC_PORT: "8080"
+      CONTROL_PORT: "8081"
+      CONTROL_TOKEN: ${CONTROL_TOKEN}
+      ORCHESTRATOR_METRICS_URL: http://orchestrator-control:9090/internal/metrics
+      METRICS_INTERVAL_MS: "2000"
+      REQUEST_TIMEOUT_MS: ${GATEWAY_REQUEST_TIMEOUT_MS:-2000}
+      RATE_LIMIT_PER_SECOND: ${RATE_LIMIT_PER_SECOND:-50}
+      RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-100}
+      TLS_KEYSTORE_PATH: ${TLS_KEYSTORE_PATH:-}
+      TLS_KEYSTORE_PASSWORD: ${TLS_KEYSTORE_PASSWORD:-}
+    ports:
+      # The only port customers use
+      - "${GATEWAY_PORT:-8080}:8080"
+    networks: [app, control]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    logging: *logging
+
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"   # web inbox for test emails
+    networks: [control]
+    mem_limit: 64m
+    logging: *logging
+
+  # ---------------------------------------------------------------- demo business services
+
+  shop-db:
+    image: postgres:16.4
+    restart: "no"
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: shop
+      POSTGRES_PASSWORD: ${SHOP_DB_PASSWORD}
+    volumes:
+      - shopdata:/var/lib/postgresql/data
+      - ./database/postgres/shop:/docker-entrypoint-initdb.d:ro
+    networks: [app]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shop -d shop"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    logging: *logging
+    labels:
+      selfheal.schema: "1"
+      selfheal.enabled: "true"
+      selfheal.weight: "5"
+      selfheal.check: "tcp"
+      selfheal.health.port: "5432"
+      selfheal.stateful: "true"          # restart only, never replace (EC-19)
+      selfheal.startup.grace: "30"
+
+  auth:
+    build: ./services/auth-java
+    image: selfheal/auth-java:1.0.0
+    restart: "no"
+    deploy:
+      replicas: 2
+    init: true
+    depends_on:
+      shop-db:
+        condition: service_healthy
+    environment:
+      <<: *service-env
+      APP_VERSION: "1.0.0"
+    networks: [app]
+    mem_limit: 384m
+    logging: *logging
+    labels:
+      selfheal.schema: "1"
+      selfheal.enabled: "true"
+      selfheal.weight: "4"
+      selfheal.check: "http"
+      selfheal.health.path: "/actuator/health/liveness"
+      selfheal.health.port: "8080"
+      selfheal.route: "/api/auth"
+      selfheal.startup.grace: "60"
+
+  catalogue:
+    build: ./services/catalogue-python
+    image: selfheal/catalogue-python:1.0.0
+    restart: "no"
+    deploy:
+      replicas: 2
+    init: true
+    depends_on:
+      shop-db:
+        condition: service_healthy
+    environment:
+      <<: *service-env
+      APP_VERSION: "1.0.0"
+    networks: [app]
+    mem_limit: 256m
+    logging: *logging
+    labels:
+      selfheal.schema: "1"
+      selfheal.enabled: "true"
+      selfheal.weight: "3"
+      selfheal.check: "http"
+      selfheal.health.path: "/health"
+      selfheal.health.port: "8000"
+      selfheal.route: "/api/catalogue"
+      selfheal.startup.grace: "20"
+      selfheal.logs.capture: "true"     # demo of masked log capture (architecture Part 5.4)
+
+  orders:
+    build: ./services/order-php
+    image: selfheal/order-php:1.0.0
+    restart: "no"
+    deploy:
+      replicas: 2
+    depends_on:
+      shop-db:
+        condition: service_healthy
+    environment:
+      <<: *service-env
+      APP_VERSION: "1.0.0"
+    networks: [app]
+    mem_limit: 256m
+    logging: *logging
+    labels:
+      selfheal.schema: "1"
+      selfheal.enabled: "true"
+      selfheal.weight: "4"
+      selfheal.check: "http"
+      selfheal.health.path: "/health.php"
+      selfheal.health.port: "80"
+      selfheal.route: "/api/orders"
+      selfheal.startup.grace: "20"
+
+  payment:
+    build: ./services/payment-java
+    image: selfheal/payment-java:1.0.0
+    restart: "no"
+    deploy:
+      replicas: 2
+    init: true
+    depends_on:
+      shop-db:
+        condition: service_healthy
+    environment:
+      <<: *service-env
+      APP_VERSION: "1.0.0"
+    networks: [app]
+    mem_limit: 384m
+    logging: *logging
+    labels:
+      selfheal.schema: "1"
+      selfheal.enabled: "true"
+      selfheal.weight: "5"
+      selfheal.check: "http"
+      selfheal.health.path: "/health"
+      selfheal.health.port: "8080"
+      selfheal.route: "/api/payments"
+      selfheal.startup.grace: "60"
+
+  notification:
+    build: ./services/notification-node
+    image: selfheal/notification-node:1.0.0
+    restart: "no"
+    init: true
+    depends_on:
+      shop-db:
+        condition: service_healthy
+    environment:
+      <<: *service-env
+    networks: [app]
+    mem_limit: 128m
+    logging: *logging
+    labels:
+      selfheal.schema: "1"
+      selfheal.enabled: "true"
+      selfheal.weight: "2"
+      selfheal.check: "process"           # a worker with no web port (EC-04)
+      selfheal.startup.grace: "10"
+
+networks:
+  app:        # customer traffic: gateway to services, services to shop-db
+  control:    # management: orchestrator, gateway control port, socket proxy, records-db
+
+volumes:
+  shopdata:
+  recordsdata:
