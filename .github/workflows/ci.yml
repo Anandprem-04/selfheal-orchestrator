@@ -58,7 +58,7 @@ jobs:
         working-directory: services/catalogue-python
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -117,7 +117,7 @@ jobs:
             psql -v ON_ERROR_STOP=1 -d selfheal -f database/postgres/records/01_schema.sql
           done
           psql -v ON_ERROR_STOP=1 -d shop -f database/postgres/shop/02_seed.sql
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Run every records SQL statement
