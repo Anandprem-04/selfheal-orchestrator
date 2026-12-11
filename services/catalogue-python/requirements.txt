@@ -1,5 +1,5 @@
 # Runtime libraries for catalogue-python. Exact versions, so every build is the same (checklist C-20).
-fastapi==0.165.1
+fastapi==0.165.2
 uvicorn==0.55.0
 psycopg[binary]==3.3.9
 psycopg-pool==3.3.3
